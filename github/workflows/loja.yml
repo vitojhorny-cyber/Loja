@@ -1,0 +1,46 @@
+name: Loja
+on:
+  push:
+  release:
+    types: [published, edited, deleted, unpublished]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+  pages: write
+  id-token: write
+
+jobs:
+  avisar:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run loja.yml --ref "${{ github.event.repository.default_branch }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+  publicar:
+    if: github.event_name != 'release' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    concurrency: loja
+    environment:
+      name: github-pages
+      url: ${{ steps.publicado.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        id: pagina
+      - run: |
+          unzip -q -o loja-projeto.zip -d /tmp/loja
+          bash /tmp/loja/montar.sh
+        env:
+          BASE: ${{ steps.pagina.outputs.base_url }}
+          CHAVE: ${{ secrets.CHAVE }}
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/loja/site
+      - uses: actions/deploy-pages@v4
+        id: publicado
